@@ -9,6 +9,7 @@ const { WindowScanner, toOverlaySpace } = require('./windows');
 const { Updater } = require('./updater');
 const { Sensors } = require('./sensors');
 const { News } = require('./news');
+const isWindows = process.platform === 'win32';
 // Chromium hält transparente Overlays nach der Bildschirmsperre sonst manchmal für
 // „verdeckt“ und zeichnet nicht mehr – die Animation bliebe stehen.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -144,7 +145,7 @@ function updateMouseWindow(win, key) {
   if (windowIgnore.get(win) === ignore) return;
   // Unter Windows kann die Weiterleitung beim Ausblenden verloren gehen.
   // Die Trefferprüfung nutzt dort direkt die vom System gelieferte Position.
-  win.setIgnoreMouseEvents(ignore, { forward: process.platform !== 'win32' });
+  win.setIgnoreMouseEvents(ignore, { forward: !isWindows });
   windowIgnore.set(win, ignore);
 }
 
@@ -159,7 +160,7 @@ function setupViewWindows() {
     if (url === 'about:blank' && String(frameName).startsWith('screen-')) {
       return { action: 'allow', overrideBrowserWindowOptions: {
         show: false, transparent: true, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
-        fullscreenable: false, skipTaskbar: true, hasShadow: false, focusable: false, alwaysOnTop: true, backgroundColor: '#00000000',
+        fullscreenable: false, skipTaskbar: true, hasShadow: false, focusable: isWindows, alwaysOnTop: true, backgroundColor: '#00000000',
         title: 'Shadepi Deskpet', webPreferences: { backgroundThrottling: false, contextIsolation: true, nodeIntegration: false },
       } };
     }
@@ -186,6 +187,7 @@ function createOverlay() {
   const d = targetDisplay();
   overlay = new BrowserWindow({
     ...d.bounds,
+    show: false,
     transparent: true,
     frame: false,
     resizable: false,
@@ -195,7 +197,8 @@ function createOverlay() {
     fullscreenable: false,
     skipTaskbar: true,
     hasShadow: false,
-    focusable: false,
+    // Chromium kann unter Windows Klicks auf nicht aktivierbare Fenster verwerfen.
+    focusable: isWindows,
     alwaysOnTop: true,
     backgroundColor: '#00000000',
     title: 'Shadepi Deskpet',
@@ -221,6 +224,7 @@ function createOverlay() {
     if (lastWindows) sendWindows(lastWindows);
     if (news && news.items.length) overlay.webContents.send('news', news.payload());
   });
+  showAll();
   // Manche Programme drängeln sich nach vorn; regelmäßig wieder nach oben holen.
   setInterval(() => { if (!gaming.active) for (const w of allWins()) if (w.isVisible()) { w.setAlwaysOnTop(true, 'screen-saver'); w.moveTop(); } }, 4000);
 }
@@ -442,7 +446,7 @@ if (!app.requestSingleInstanceLock()) {
       applyGaming();
     };
     let mouseTest = { ok: false };
-    if (selftest && process.platform === 'win32' && !process.env.DESKPET_FAKE_DISPLAYS) {
+    if (selftest && isWindows && !process.env.DESKPET_FAKE_DISPLAYS) {
       const { testResumeMouse } = require('./selftest-mouse');
       mouseTest = testResumeMouse(overlay, testGame, () => mouseTarget).then(() => ({ ok: true }), (e) => ({ ok: false, error: e.message }));
     } else if (selftest) {
@@ -496,7 +500,7 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.on('update-install', () => updater && updater.install());
   ipcMain.on('set-focusable', (_e, on) => {
     if (!overlay) return;
-    overlay.setFocusable(!!on);
+    if (!isWindows) overlay.setFocusable(!!on);
     if (on && overlay.isVisible() && !locked && !gamePaused()) overlay.focus();
   });
   ipcMain.on('notify', (_e, { title, body }) => {

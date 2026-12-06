@@ -65,6 +65,7 @@ async function testResumeMouse(overlay, setGaming, getTarget) {
     setGaming(false);
     assert.ok(overlay.isVisible(), 'Overlay nach dem Spielmodus nicht sichtbar');
     await waitFor(() => getTarget() === 'home', 'Menü unter ruhendem Mauszeiger wird nicht erfasst');
+    assert.ok(!overlay.isFocused(), 'Overlay übernimmt beim Einblenden den Tastaturfokus');
     // Nach der Trefferprüfung die Maus im selben Tab leicht bewegen wie bei der Bedienung.
     move({ x: points.menu.x + 2, y: points.menu.y });
     await delay(100);
