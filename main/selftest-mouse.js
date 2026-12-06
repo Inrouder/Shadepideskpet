@@ -13,7 +13,11 @@ async function waitFor(check, message) {
 }
 
 async function testResumeMouse(overlay, setGaming, getTarget) {
-  const user32 = require('koffi').load('user32.dll');
+  const koffi = require('koffi');
+  const user32 = koffi.load('user32.dll');
+  koffi.struct('SelftestPoint', { x: 'int32_t', y: 'int32_t' });
+  const windowFromPoint = user32.func('intptr_t __stdcall WindowFromPoint(SelftestPoint p)');
+  const getAncestor = user32.func('intptr_t __stdcall GetAncestor(intptr_t hwnd, uint32_t flags)');
   const setCursor = user32.func('int __stdcall SetCursorPos(int x, int y)');
   const mouseEvent = user32.func('void __stdcall mouse_event(uint32_t flags, uint32_t dx, uint32_t dy, uint32_t data, uintptr_t extra)');
   const original = screen.dipToScreenPoint(screen.getCursorScreenPoint());
@@ -44,6 +48,10 @@ async function testResumeMouse(overlay, setGaming, getTarget) {
     hero.alpha = 1;
     world.settings.menuPos = { x: 30, y: Math.round(innerHeight * 0.16) };
     ui.open(30, innerHeight * 0.45);
+    window.testMouseEvents = [];
+    for (const type of ['mousedown', 'mouseup', 'click']) {
+      window.addEventListener(type, (e) => testMouseEvents.push([type, e.target.dataset.tab || e.target.tagName, e.clientX, e.clientY]), true);
+    }
     const tab = ui.menu.querySelector('[data-tab="scenes"]').getBoundingClientRect();
     return { menu: { x: tab.x + tab.width / 2, y: tab.y + tab.height / 2 }, hero: hero.center() };
   })()`);
@@ -57,8 +65,12 @@ async function testResumeMouse(overlay, setGaming, getTarget) {
     setGaming(false);
     assert.ok(overlay.isVisible(), 'Overlay nach dem Spielmodus nicht sichtbar');
     await waitFor(() => getTarget() === 'home', 'Menü unter ruhendem Mauszeiger wird nicht erfasst');
+    // Nach der Trefferprüfung die Maus im selben Tab leicht bewegen wie bei der Bedienung.
+    move({ x: points.menu.x + 2, y: points.menu.y });
+    await delay(100);
     down();
     pressed = true;
+    await delay(60);
     up();
     pressed = false;
     await waitFor(() => evaluate('PET.ui.tab === "scenes"'), 'Menü nach dem Spielmodus nicht anklickbar');
@@ -75,6 +87,13 @@ async function testResumeMouse(overlay, setGaming, getTarget) {
     up();
     pressed = false;
     await waitFor(() => evaluate('!PET.input.drag && !PET.world.presentHeroes()[0].dragged'), 'Figur bleibt nach dem Loslassen hängen');
+  } catch (e) {
+    const cursor = screen.getCursorScreenPoint();
+    const hit = windowFromPoint(screen.dipToScreenPoint(cursor));
+    const root = hit ? getAncestor(hit, 2) : 0;
+    const hwnd = overlay.getNativeWindowHandle().readBigUInt64LE();
+    const events = await evaluate('window.testMouseEvents');
+    throw new Error(`${e.message} (Ziel ${getTarget()}, Overlay unter der Maus ${String(root) === String(hwnd)}, Position ${cursor.x},${cursor.y}, Ereignisse ${JSON.stringify(events)})`);
   } finally {
     if (pressed) up();
     setCursor(original.x, original.y);
