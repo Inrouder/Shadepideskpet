@@ -2,18 +2,16 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const listeners = {};
-for (const ch of ['layout', 'settings', 'windows', 'open-menu', 'event', 'scanner', 'update', 'gaming', 'games', 'sensors', 'dojo', 'mouse-reset', 'wake', 'news']) {
+for (const ch of ['layout', 'settings', 'windows', 'open-menu', 'event', 'scanner', 'update', 'gaming', 'games', 'sensors', 'dojo', 'cursor-position', 'mouse-reset', 'wake', 'news']) {
   ipcRenderer.on(ch, (_e, data) => (listeners[ch] || []).forEach((fn) => fn(data)));
 }
 
 contextBridge.exposeInMainWorld('deskpet', {
   platform: process.platform,
   on: (ch, fn) => { (listeners[ch] = listeners[ch] || []).push(fn); },
-  setIgnore: (ignore, key) => ipcRenderer.send('set-ignore', { ignore: !!ignore, key: key || 'home' }),
+  setMouseTarget: (key) => ipcRenderer.send('mouse-target', key),
   stalled: (info) => ipcRenderer.send('stalled', info),
   setSetting: (key, value) => ipcRenderer.send('set-setting', { key, value }),
-  cursor: () => ipcRenderer.sendSync('get-cursor'),
-  rearmMouse: (why) => ipcRenderer.send('rearm-mouse', why),
   autostart: (on) => ipcRenderer.send('autostart', on),
   refreshNews: () => ipcRenderer.send('news-refresh'),
   openUrl: (url) => ipcRenderer.send('open-url', url),

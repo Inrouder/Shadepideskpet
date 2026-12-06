@@ -1264,7 +1264,7 @@ class Dojo {
     sh.setTask('duel', this.duel.wait(sh), 10);
     sh.talk(pick(['Training? Gut. Wähl deinen Bruder.', 'Ins Dojo. Wer von euch traut sich?', 'Der Orden ruft. Wer kämpft?']), true);
     if (this.bridge) this.bridge.setFocusable(true);
-    this.input.setIgnore(false);
+    this.input.setMouseTarget('home');
     try { window.focus(); } catch (_) {}
     this.build();
     this.showSelect();

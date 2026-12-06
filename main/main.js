@@ -68,12 +68,11 @@ let overlay = null;
 let tray = null;
 let scanner = null;
 let settings = { ...DEFAULTS };
-let ignoring = true;
 const views = new Map();       // weitere Monitore: Display-ID → Fenster
-const viewIgnore = new Map();
+const windowIgnore = new WeakMap();
+let mouseTarget = null;
 let viewFullscreen = new Set(); // Monitore mit Vollbildprogramm
 let locked = false, lastReshow = 0, stallCount = 0;
-let mouseRearms = 0, mouseAck = 0;
 let lastWindows = null;
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 let lastLoggedError = '';
@@ -129,11 +128,31 @@ function placeOverlay() {
 const allWins = () => [overlay, ...views.values()].filter((w) => w && !w.isDestroyed());
 function viewShouldShow(id) { return overlay && overlay.isVisible() && !(settings.hideFullscreen && viewFullscreen.has(id)); }
 function showAll() {
-  if (!overlay) return;
+  if (!overlay || overlay.isDestroyed() || locked || gamePaused() || userHidden) return;
   overlay.showInactive(); overlay.setAlwaysOnTop(true, 'screen-saver');
   for (const [id, w] of views) if (!w.isDestroyed() && viewShouldShow(id)) { w.showInactive(); w.setAlwaysOnTop(true, 'screen-saver'); }
 }
-function hideAll() { for (const w of allWins()) if (w.isVisible()) w.hide(); }
+function hideAll() {
+  for (const w of allWins()) if (w.isVisible()) w.hide();
+  setMouseTarget(null);
+  send('mouse-reset');
+}
+
+function updateMouseWindow(win, key) {
+  if (!win || win.isDestroyed()) return;
+  const ignore = mouseTarget !== key && mouseTarget !== 'all';
+  if (windowIgnore.get(win) === ignore) return;
+  // Unter Windows kann die Weiterleitung beim Ausblenden verloren gehen.
+  // Die Trefferprüfung nutzt dort direkt die vom System gelieferte Position.
+  win.setIgnoreMouseEvents(ignore, { forward: process.platform !== 'win32' });
+  windowIgnore.set(win, ignore);
+}
+
+function setMouseTarget(key) {
+  mouseTarget = key;
+  updateMouseWindow(overlay, 'home');
+  for (const [id, win] of views) updateMouseWindow(win, id);
+}
 
 function setupViewWindows() {
   overlay.webContents.setWindowOpenHandler(({ url, frameName }) => {
@@ -152,14 +171,13 @@ function setupViewWindows() {
     const d = screen.getAllDisplays().find((x) => String(x.id) === id);
     if (!d) { win.close(); return; }
     views.set(id, win);
-    viewIgnore.set(id, true);
-    win.setIgnoreMouseEvents(true, { forward: true });
+    updateMouseWindow(win, id);
     win.setAlwaysOnTop(true, 'screen-saver');
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.setBounds(d.bounds);
     // Bei unterschiedlicher Skalierung stimmt die Größe erst nach dem zweiten Setzen
     setTimeout(() => { if (!win.isDestroyed()) { win.setBounds(d.bounds); if (viewShouldShow(id)) win.showInactive(); } }, 120);
-    win.on('closed', () => { views.delete(id); viewIgnore.delete(id); });
+    win.on('closed', () => { if (views.get(id) === win) views.delete(id); });
     log(`Monitorfenster ${id}: ${d.bounds.width}×${d.bounds.height} @ ${d.bounds.x},${d.bounds.y} (Skalierung ${d.scaleFactor})`);
   });
 }
@@ -190,10 +208,11 @@ function createOverlay() {
   });
   overlay.setAlwaysOnTop(true, 'screen-saver');
   overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  overlay.setIgnoreMouseEvents(true, { forward: true });
-  // Nach dem Aus-/Einblenden (z. B. Spielmodus) ist die Maus-Weiterleitung unter Windows
-  // oft tot: Das Overlay bekommt keine Mausbewegungen mehr und das Menü reagiert nicht.
-  overlay.on('show', () => setTimeout(() => rearmMouse('wieder sichtbar'), 150));
+  updateMouseWindow(overlay, 'home');
+  // Auch bei ruhender Maus können eine Figur oder ein Menü unter den Zeiger kommen.
+  setInterval(() => {
+    if (!locked && !gamePaused() && !overlay.isDestroyed() && overlay.isVisible()) send('cursor-position', cursorInOverlay());
+  }, 25);
   setupViewWindows();
   overlay.loadFile(path.join(__dirname, '..', 'app', 'index.html'));
   overlay.webContents.on('did-finish-load', () => {
@@ -218,24 +237,14 @@ function sendWindows(raw) {
   overlay.webContents.send('windows', data);
 }
 
-// Klick-Durchlass samt Weiterleitung frisch einrichten. Electron installiert die
-// Weiterleitung nur beim Wechsel aus/an – daher erst ausschalten, dann wieder an.
-function rearmMouse(why) {
-  if (!overlay || overlay.isDestroyed() || !overlay.isVisible()) return;
-  for (const w of allWins()) { w.setIgnoreMouseEvents(false); w.setIgnoreMouseEvents(true, { forward: true }); }
-  ignoring = true;
-  for (const k of viewIgnore.keys()) viewIgnore.set(k, true);
-  mouseRearms++;
-  send('mouse-reset', cursorInOverlay());
-  log(`Maus-Weiterleitung neu eingerichtet (${why})`);
-}
-
-// Nach Entsperren/Standby: Zeichnen und Maus wieder anstoßen
+// Nach Entsperren/Standby das Zeichnen wieder anstoßen
 function wake(why) {
   if (!overlay || overlay.isDestroyed()) return;
+  if (!overlay.isVisible()) showAll();
+  setMouseTarget(null);
+  send('mouse-reset');
   for (const w of allWins()) { try { w.webContents.invalidate(); } catch (_) {} }
   send('wake', why);
-  rearmMouse(why);
 }
 
 function send(channel, payload) {
@@ -351,7 +360,10 @@ function applyGaming() {
   if (!overlay || overlay.isDestroyed()) return;
   if (news) news.paused = gamePaused();
   if (gamePaused()) hideAll();
-  else if (!userHidden && !overlay.isVisible()) showAll();
+  else {
+    if (lastWindows) sendWindows(lastWindows);
+    if (!overlay.isVisible()) showAll();
+  }
   send('gaming', { active: gamePaused(), name: gaming.name, exe: gaming.exe, reason: gaming.reason, minutes: gaming.since ? Math.round((Date.now() - gaming.since) / 60000) : 0 });
   buildTray();
 }
@@ -385,6 +397,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => send('open-menu', cursorInOverlay()));
   app.whenReady().then(() => {
+    const selftest = process.argv.find((a) => a.startsWith('--selftest='));
     loadSettings();
     createOverlay();
     const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'app', 'assets', 'ui', process.platform === 'win32' ? 'tray16.png' : 'tray.png'));
@@ -398,7 +411,7 @@ if (!app.requestSingleInstanceLock()) {
     globalShortcut.register('CommandOrControl+Alt+D', () => openDojo());
 
     try { gameDetect = require('./games').createGameDetector(); } catch (e) { if (process.platform === 'win32') log('Spielerkennung nicht verfügbar: ' + e.message); }
-    if (gameDetect) { setInterval(checkGames, 2500); setTimeout(checkGames, 1500); }
+    if (gameDetect && !selftest) { setInterval(checkGames, 2500); setTimeout(checkGames, 1500); }
     else setInterval(() => send('games', { supported: false }), 5000);
 
     sensors = new Sensors((d) => { sensors.paused = gamePaused(); send('sensors', d); }, log);
@@ -409,7 +422,7 @@ if (!app.requestSingleInstanceLock()) {
     news = new News(app.getPath('userData'), log, net && net.fetch ? (u, o) => net.fetch(u, o) : null);
     news.onUpdate = (p) => send('news', p);
     if (settings.news) news.start(settings.newsLang);
-    if (process.argv.some((a) => a.startsWith('--selftest='))) setTimeout(() => { news.lang = 'beide'; news.refresh(); }, 800); // alle Quellen prüfen
+    if (selftest) setTimeout(() => { news.lang = 'beide'; news.refresh(); }, 800); // alle Quellen prüfen
 
     updater = new Updater((ch, st) => { send(ch, st); if (st.state === 'ready' || st.state === 'none') buildTray(); }, log);
     updater.start();
@@ -424,15 +437,21 @@ if (!app.requestSingleInstanceLock()) {
     }, 2000);
 
     // Selbsttest für den Build: --selftest=<datei> schreibt den Scannerstatus und beendet
-    const st = process.argv.find((a) => a.startsWith('--selftest='));
-    if (st) {
-      // Spielmodus einmal durchspielen: ausblenden, wieder einblenden → Maus muss neu eingerichtet werden
-      setTimeout(() => { gaming = { active: true, name: 'Selbsttest', exe: 'selftest.exe', reason: 'test', since: Date.now() }; applyGaming(); }, 2000);
-      setTimeout(() => { gaming = { ...gaming, active: false }; applyGaming(); }, 3200);
+    const testGame = (active) => {
+      gaming = { active, name: 'Selbsttest', exe: 'selftest.exe', reason: 'test', since: Date.now() };
+      applyGaming();
+    };
+    let mouseTest = { ok: false };
+    if (selftest && process.platform === 'win32' && !process.env.DESKPET_FAKE_DISPLAYS) {
+      const { testResumeMouse } = require('./selftest-mouse');
+      mouseTest = testResumeMouse(overlay, testGame, () => mouseTarget).then(() => ({ ok: true }), (e) => ({ ok: false, error: e.message }));
+    } else if (selftest) {
+      setTimeout(() => testGame(true), 2000);
+      setTimeout(() => testGame(false), 3200);
     }
-    if (st && process.env.DESKPET_TEST_JS) setTimeout(() => overlay.webContents.executeJavaScript(process.env.DESKPET_TEST_JS).catch((e) => log('Test-JS: ' + e.message)), 2500);
-    if (st) setTimeout(async () => {
-      const out = { ...scanner.status(), surfacesRaw: lastWindows ? lastWindows.w.length : 0, games: !!gameDetect, gameInfo: lastGameInfo, visible: overlay.isVisible(), mouseRearms, mouseAck, displays: screen.getAllDisplays().length, views: views.size, newsTotal: news ? news.items.length : -1, newsSources: news ? Object.entries(news.status).map(([k, v]) => `${k}:${v.ok ? v.n : 'x ' + (v.err || '')}`).join(' | ') : '', autostartOk: typeof autostartEnabled() === 'boolean', viewsVisible: [...views.values()].filter((w) => w.isVisible()).length, stallCount };
+    if (selftest && process.env.DESKPET_TEST_JS) setTimeout(() => overlay.webContents.executeJavaScript(process.env.DESKPET_TEST_JS).catch((e) => log('Test-JS: ' + e.message)), 2500);
+    if (selftest) setTimeout(async () => {
+      const out = { ...scanner.status(), surfacesRaw: lastWindows ? lastWindows.w.length : 0, games: !!gameDetect, gameInfo: lastGameInfo, visible: overlay.isVisible(), mouse: await mouseTest, displays: screen.getAllDisplays().length, views: views.size, newsTotal: news ? news.items.length : -1, newsSources: news ? Object.entries(news.status).map(([k, v]) => `${k}:${v.ok ? v.n : 'x ' + (v.err || '')}`).join(' | ') : '', autostartOk: typeof autostartEnabled() === 'boolean', viewsVisible: [...views.values()].filter((w) => w.isVisible()).length, stallCount };
       try {
         out.renderer = await overlay.webContents.executeJavaScript(`(() => { const W = PET.world, T = W.terrain; return { screens: T.screens.length, floors: T.floors().length, views: W.views ? W.views.list.length : -1, minX: T.minX, maxX: T.maxX, frames: Math.round(W.time * 10) / 10 }; })()`);
         if (process.env.DESKPET_SHOTS) {
@@ -440,12 +459,12 @@ if (!app.requestSingleInstanceLock()) {
           for (const w of allWins()) { const img = await w.webContents.capturePage(); fs.writeFileSync(path.join(process.env.DESKPET_SHOTS, `win${i++}.png`), img.toPNG()); }
         }
       } catch (e) { out.rendererError = e.message; }
-      try { fs.writeFileSync(st.slice(11), JSON.stringify(out)); } catch (_) {}
+      try { fs.writeFileSync(selftest.slice(11), JSON.stringify(out)); } catch (_) {}
       app.exit(0);
     }, 10000);
 
     screen.on('display-metrics-changed', placeOverlay);
-    // Nach Standby/Sperrbildschirm verliert Windows ebenfalls gern die Maus-Weiterleitung
+    // Nach Standby/Sperrbildschirm Zeichen- und Mauszustand neu aufbauen
     powerMonitor.on('lock-screen', () => { locked = true; log('Bildschirm gesperrt'); });
     for (const ev of ['resume', 'unlock-screen']) powerMonitor.on(ev, () => {
       locked = false;
@@ -456,19 +475,9 @@ if (!app.requestSingleInstanceLock()) {
     screen.on('display-removed', () => { placeOverlay(); buildTray(); });
   });
 
-  ipcMain.on('set-ignore', (_e, msg) => {
-    const { ignore, key } = typeof msg === 'object' ? msg : { ignore: msg, key: 'home' };
-    if (!overlay) return;
-    if (key === 'home' || !key) {
-      if (ignore === ignoring) return;
-      ignoring = ignore;
-      overlay.setIgnoreMouseEvents(ignore, { forward: true });
-      return;
-    }
-    const w = views.get(String(key));
-    if (!w || w.isDestroyed() || viewIgnore.get(String(key)) === ignore) return;
-    viewIgnore.set(String(key), ignore);
-    w.setIgnoreMouseEvents(ignore, { forward: true });
+  ipcMain.on('mouse-target', (e, key) => {
+    if (!overlay || overlay.isDestroyed() || !overlay.isVisible() || locked || gamePaused() || e.sender !== overlay.webContents) return;
+    if (key === null || key === 'home' || key === 'all' || views.has(key)) setMouseTarget(key);
   });
   // Renderer meldet: seit Sekunden kein Bild mehr gezeichnet → Fenster neu einblenden
   ipcMain.on('stalled', (_e, info) => {
@@ -481,21 +490,19 @@ if (!app.requestSingleInstanceLock()) {
     setTimeout(() => { showAll(); for (const w of allWins()) w.webContents.invalidate(); }, 150);
   });
   ipcMain.on('set-setting', (_e, { key, value }) => { if (key in DEFAULTS) setSetting(key, value); });
-  ipcMain.on('get-cursor', (e) => { e.returnValue = cursorInOverlay(); });
   ipcMain.on('quit', () => app.quit());
   ipcMain.on('game-check', () => checkGames());
   ipcMain.on('update-check', () => updater && updater.check(true));
   ipcMain.on('update-install', () => updater && updater.install());
-  ipcMain.on('rearm-mouse', (_e, why) => rearmMouse(String(why || 'Renderer')));
   ipcMain.on('set-focusable', (_e, on) => {
     if (!overlay) return;
     overlay.setFocusable(!!on);
-    if (on) { overlay.setIgnoreMouseEvents(false); ignoring = false; overlay.focus(); }
+    if (on && overlay.isVisible() && !locked && !gamePaused()) overlay.focus();
   });
   ipcMain.on('notify', (_e, { title, body }) => {
     try { if (Notification.isSupported()) new Notification({ title: `Shadepi Deskpet · ${title}`, body, icon: path.join(__dirname, '..', 'app', 'assets', 'ui', 'icon.png'), silent: true }).show(); } catch (_) {}
   });
-  ipcMain.on('log', (_e, msg) => { if (msg === 'mouse-reset ok') { mouseAck++; return; } log('Renderer: ' + String(msg).slice(0, 2000)); });
+  ipcMain.on('log', (_e, msg) => log('Renderer: ' + String(msg).slice(0, 2000)));
   ipcMain.on('open-log', () => shell.openPath(path.join(app.getPath('userData'))));
   ipcMain.on('hide', () => toggleVisible());
   ipcMain.on('autostart', (_e, on) => setAutostart(on));

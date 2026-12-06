@@ -205,7 +205,10 @@ class DemoWindows {
   const input = new Input(world, ui, bridge);
   new Views(world, input);
   world.views.sync();
-  if (bridge) bridge.on('mouse-reset', (c) => input.reset(c));
+  if (bridge) {
+    bridge.on('cursor-position', (c) => input.sampleCursor(c));
+    bridge.on('mouse-reset', () => input.reset());
+  }
   const dojo = new Dojo(world, bridge, input);
   world.dojo = dojo; world.ui = ui;
   director.setup();

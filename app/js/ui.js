@@ -109,9 +109,11 @@ class UI {
         window.removeEventListener('mousemove', move); window.removeEventListener('mouseup', up);
         m.classList.remove('dragging');
         this.dragging = null;
+        this.endDrag = null;
         this.api.set('menuPos', { x: Math.round(parseFloat(m.style.left)), y: Math.round(parseFloat(m.style.top)) });
         Sound.play('calib_tick', 0.3, 1.4);
       };
+      this.endDrag = up;
       window.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
     });
     handle.addEventListener('dblclick', (e) => { if (e.target.closest('button')) return; this.api.set('menuPos', null); this.place(); Sound.play('calib_tick', 0.3, 0.9); });

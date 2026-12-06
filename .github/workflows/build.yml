@@ -46,54 +46,60 @@ jobs:
           $first = $out | Select-Object -First 1
           if (-not $first -or -not $first.TrimStart([char]0xFEFF).StartsWith('{')) { throw 'Fensterscanner liefert kein JSON' }
 
-      - name: Neue Version? (Release für die Update-Funktion)
+      - name: Release-Text vorbereiten
         id: ver
         shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           # Jede Version braucht einen Abschnitt in CHANGELOG.md (wird Release-Text und Startseite)
           node tools/release-info.js notes release-notes.md
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && ! gh release view "v$VERSION" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "publish=always" >> "$GITHUB_OUTPUT"; echo "Neue Version v$VERSION wird veröffentlicht."
-          else
-            echo "publish=never" >> "$GITHUB_OUTPUT"; echo "Kein neues Release (v$VERSION existiert oder kein main-Push)."
-          fi
 
       - name: Windows-Programm bauen
-        run: npx electron-builder --win portable nsis --x64 --publish ${{ steps.ver.outputs.publish }}
+        run: npm run dist -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Gepacktes Programm testen
+      - name: Installer und Portable-Version testen
         shell: pwsh
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
+          $installed = Join-Path $env:RUNNER_TEMP 'shadepi-install'
+          $setup = Start-Process -FilePath "dist/Shadepi-Deskpet-$env:VERSION-Setup.exe" -ArgumentList "/S /D=$installed" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer fehlgeschlagen ($($setup.ExitCode))" }
           $out = Join-Path $env:RUNNER_TEMP 'selftest.json'
-          Start-Process -FilePath 'dist/win-unpacked/Shadepi Deskpet.exe' -ArgumentList "--selftest=$out" -Wait -PassThru | Out-Null
+          Start-Process -FilePath (Join-Path $installed 'Shadepi Deskpet.exe') -ArgumentList "`"--selftest=$out`"" -Wait -PassThru | Out-Null
           $res = Get-Content $out -Raw | ConvertFrom-Json
           Write-Output $res
           if ($res.method -ne 'native') { throw "Scanner nicht nativ: $($res.method) $($res.error)" }
           if ($res.windows -lt 1) { throw 'Keine Fenster erkannt' }
           if (-not $res.games) { throw 'Spielerkennung nicht geladen' }
           if (-not $res.visible) { throw 'Overlay nach dem Spielmodus nicht wieder sichtbar' }
-          if ($res.mouseRearms -lt 1 -or $res.mouseAck -lt 1) { throw "Maus nach dem Spielmodus nicht neu eingerichtet ($($res.mouseRearms)/$($res.mouseAck))" }
+          if (-not $res.mouse.ok) { throw "Maus nach dem Spielmodus: $($res.mouse.error)" }
           if ($res.renderer.frames -lt 1) { throw 'Animation läuft nicht' }
           Write-Output "News: $($res.newsTotal) Meldungen · $($res.newsSources)"
           if ($res.newsTotal -lt 1) { Write-Output '::warning::Keine Gaming-News geladen (Quellen nicht erreichbar?)' }
           # Zweiter Monitor (simuliert): eigenes Fenster, gemeinsame Welt
           $out2 = Join-Path $env:RUNNER_TEMP 'selftest2.json'
           $env:DESKPET_FAKE_DISPLAYS = '[{"id":1,"bounds":{"x":0,"y":0,"width":1024,"height":768},"workArea":{"x":0,"y":0,"width":1024,"height":728},"scaleFactor":1},{"id":2,"bounds":{"x":1024,"y":0,"width":1280,"height":720},"workArea":{"x":1024,"y":0,"width":1280,"height":680},"scaleFactor":1.25}]'
-          Start-Process -FilePath 'dist/win-unpacked/Shadepi Deskpet.exe' -ArgumentList "--selftest=$out2" -Wait -PassThru | Out-Null
+          Start-Process -FilePath "dist/Shadepi-Deskpet-$env:VERSION-portable.exe" -ArgumentList "`"--selftest=$out2`"" -Wait -PassThru | Out-Null
           Remove-Item Env:DESKPET_FAKE_DISPLAYS
           $res2 = Get-Content $out2 -Raw | ConvertFrom-Json
           Write-Output $res2.renderer
           if ($res2.views -ne 1 -or $res2.viewsVisible -ne 1) { throw "Monitorfenster fehlt ($($res2.views)/$($res2.viewsVisible))" }
           if ($res2.renderer.screens -ne 2 -or $res2.renderer.views -ne 1) { throw "Renderer kennt den zweiten Monitor nicht: $($res2.renderer | ConvertTo-Json -Compress) $($res2.rendererError)" }
 
-      - name: Release-Texte und Startseite aktualisieren
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Shadepi-Deskpet-Windows
+          path: |
+            dist/*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+
+      - name: Release veröffentlichen und Startseite aktualisieren
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         env:
@@ -101,6 +107,14 @@ jobs:
         run: |
           R="${{ github.repository }}"
           VERSION=${{ steps.ver.outputs.version }}
+          if ! gh release view "v$VERSION" --repo "$R" >/dev/null 2>&1; then
+            TITLE=$(node tools/release-info.js title "$VERSION")
+            gh release create "v$VERSION" \
+              "dist/Shadepi-Deskpet-$VERSION-Setup.exe" "dist/Shadepi-Deskpet-$VERSION-portable.exe" \
+              "dist/Shadepi-Deskpet-$VERSION-Setup.exe.blockmap" dist/latest.yml \
+              --repo "$R" --target "$GITHUB_SHA" --title "Shadepi Deskpet $VERSION${TITLE:+ · $TITLE}" \
+              --notes-file release-notes.md --latest
+          fi
           # Release-Texte aus CHANGELOG.md: aktuelle Version immer, ältere nur, wenn sie noch leer sind
           for V in $(node tools/release-info.js versions); do
             ID=$(gh api "repos/$R/releases/tags/v$V" -q .id 2>/dev/null) || continue
@@ -120,12 +134,4 @@ jobs:
             git commit -m "README: neueste Version $VERSION [skip ci]" README.md
             git pull --rebase origin main && git push origin HEAD:main || echo "::warning::README konnte nicht automatisch aktualisiert werden"
           fi
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Shadepi-Deskpet-Windows
-          path: |
-            dist/*.exe
-            dist/latest.yml
-          if-no-files-found: error
 
