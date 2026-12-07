@@ -6,7 +6,7 @@ const NEWS_EVERY = { selten: [900, 1800], normal: [420, 900], oft: [180, 420] };
 
 // Kommentare je nach Thema der Schlagzeile (erste passende Regel gewinnt)
 const NEWS_TAKES = [
-  [/gta|grand theft/i, ['Noch ein Raub. Diesmal mit Wartezeit.', 'Los Santos. Laut, bunt, gefährlich. Wie Night City.']],
+  [/gta|grand theft/i, ['Noch ein Raub. Diesmal mit Wartezeit.', 'Laut, bunt, gefährlich. Wie bei uns in der Stadt.']],
   [/kostenlos|gratis|free|umsonst|geschenkt|epic games store/i, ['Kostenlos? Raven, hol das. Schnell.', 'Gratis. Das Wort mag ich.']],
   [/rabatt|sale|deal|angebot|prozent|%|günstig/i, ['Ein Angebot. Dein Geldbeutel zittert.', 'Rabatt. Der Stapel ungespielter Spiele wächst.']],
   [/patch|update|hotfix|bugfix|fehler|bug/i, ['Ein Patch. Klebeband für Spiele.', 'Sie reparieren es. Wie ich meine Bildschirmlöcher.']],
@@ -18,7 +18,7 @@ const NEWS_TAKES = [
   [/nintendo|switch|zelda|mario|pokémon|pokemon/i, ['Nintendo. Selbst der Orden spielt manchmal Mario.', 'Bunte Welten. Gut für die Seele.']],
   [/steam|valve/i, ['Steam. Dein Archiv wird größer.']],
   [/server|down|störung|outage|ausfall/i, ['Server tot. Zeit zum Trainieren.', 'Störung. Ich kenne das von Raven.']],
-  [/cyberpunk|night city|netrunner|hack/i, ['Netrunner? Raven, das ist deins.', 'Night City. Klingt nach Zuhause.']],
+  [/cyberpunk|night city|netrunner|hack/i, ['Netrunner? Raven, das ist deins.', 'Neonlichter und Hackangriffe. Klingt nach Zuhause.']],
   [/mmo|wow|world of warcraft|raid|dungeon/i, ['Ein Dungeon. Ich gehe lieber allein.', 'Gruppen. Nervig. Aber manchmal nötig.']],
   [/strategie|strategy|aufbau|4x/i, ['Strategie. Wie Schach mit Explosionen.']],
   [/horror|grusel|zombie/i, ['Grusel. Mich erschreckt höchstens Ravens Kaffeekonsum.']],

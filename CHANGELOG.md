@@ -2,6 +2,11 @@
 
 Die neueste Version steht oben. Der Abschnitt einer Version wird beim Veröffentlichen automatisch als Release-Text übernommen und auf der Startseite des Repos angezeigt.
 
+## 1.9.3 · 07.12.2026 · Credits und Lizenzen
+
+- „Credits und Lizenzen“ ist im Systemmenü und im Tray verfügbar. Dort stehen die Quellen von Grafiken, Musik, Soundeffekten und Schriften sowie die mitgelieferten Lizenztexte.
+- Dialoge und Menüs verwenden eigene Begriffe für die Stadt, den Drohnenkampf und das Dojo.
+
 ## 1.9.2 · 07.12.2026 · Bedienung nach dem Spielmodus
 
 - Sobald ein Spiel oder ein als Spiel gemerktes Programm endet, lassen sich das Menü wieder anklicken und Shadepi und Raven wieder greifen.

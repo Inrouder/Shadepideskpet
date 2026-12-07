@@ -24,4 +24,5 @@ contextBridge.exposeInMainWorld('deskpet', {
   setFocusable: (on) => ipcRenderer.send('set-focusable', !!on),
   notify: (title, body) => ipcRenderer.send('notify', { title, body }),
   openLog: () => ipcRenderer.send('open-log'),
+  openCredits: () => ipcRenderer.send('open-credits'),
 });

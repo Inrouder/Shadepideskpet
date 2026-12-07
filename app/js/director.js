@@ -154,7 +154,7 @@ class Director {
     const present = W.presentHeroes();
     const sh = W.hero('shadepi'), ra = W.hero('raven');
     switch (id) {
-      case 'drohnen': this.startFight('drones', 'DROHNENPATROUILLE', 'MILITECH-KENNUNG VERWISCHT', () => { for (let i = 0; i < rndi(2, 3); i++) setTimeout(() => W.spawnEnemy('drone'), i * 700); }); break;
+      case 'drohnen': this.startFight('drones', 'DROHNENPATROUILLE', 'KENNUNG VERWISCHT', () => { for (let i = 0; i < rndi(2, 3); i++) setTimeout(() => W.spawnEnemy('drone'), i * 700); }); break;
       case 'schwarm': this.startFight('drones', 'DROHNENSCHWARM', 'LUFTRAUM KOMPROMITTIERT', () => { for (let i = 0; i < rndi(6, 8); i++) setTimeout(() => W.spawnEnemy('drone'), i * 450 + (i > 3 ? 2500 : 0)); }, 0.55); break;
       case 'viren': this.startFight('viruses', 'VIRUSAUSBRUCH', 'FREMDCODE IM SPEICHER', () => this.virusTear(rndi(4, 6), chance(0.6))); break;
       case 'gang': this.startFight('gang', 'ÜBERFALL', 'STRASSENGANG IM ANMARSCH', () => {

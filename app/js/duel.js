@@ -123,7 +123,7 @@ const SH_TALK = {
   tips: ['Tipp: S halten zum Blocken.', 'Tipp: Kurz vor meinem Schlag blocken – Perfekte Parade.', 'Tipp: Shift zum Ausweichen.', 'Tipp: Volle Energie? E für die Spezialtechnik.', 'Tipp: Rechtsklick für den schweren Angriff.'],
 };
 const RA_TALK = {
-  start: ['Los, Hutmann!', 'Ich wette fünf Eddies auf den Neuen!', 'Popcorn? Hat jemand Popcorn?'],
+  start: ['Los, Hutmann!', 'Ich wette fünf Chips auf den Neuen!', 'Popcorn? Hat jemand Popcorn?'],
   shHit: ['Uh, das gibt einen Kratzer!', 'Ha! Getroffen!', 'Hutmann, Deckung!'],
   youKo: ['Autsch. Aber stylisch gefallen.', 'Das sah teuer aus.'],
   winMe: ['Mein Held.', 'War doch klar.'],
@@ -1322,14 +1322,14 @@ class Dojo {
       return `<button class="bro${locked ? ' locked' : ''}${d.group === 'secret' ? ' secret' : ''}" data-bro="${i}" style="--c:${d.color}" title="${locked ? 'Gesperrt' : d.title}">
         <canvas width="84" height="96" data-por="${id}"></canvas>
         <div class="nm">${locked ? '???' : d.name}</div>
-        <div class="tag">${locked ? 'GESPERRT' : d.group === 'secret' ? 'FREIGESCHALTET' : d.group === 'neon' ? 'NEON KOMBAT' : 'ORDEN'}</div>
+        <div class="tag">${locked ? 'GESPERRT' : d.group === 'secret' ? 'FREIGESCHALTET' : d.group === 'neon' ? 'ARCADE' : 'ORDEN'}</div>
         ${rec[id] ? `<div class="won">${rec[id]}</div>` : ''}
       </button>`;
     }).join('');
     const lv = DOJO_LEVELS.map((l, i) => `<button class="lvl${i === this.lvl ? ' on' : ''}" data-lvl="${i}">${DUEL_LEVELS[l].label.toUpperCase()}</button>`).join('');
     this.focus = 0;
     this.setView('select', `
-      <div class="dj-head"><div><div class="title">DOJO DES ORDENS</div><div class="sys">TRAINING GEGEN SHADEPI · ORDENSBRÜDER UND DIE KÄMPFER AUS NEON KOMBAT</div></div><button class="close" data-close title="Dojo verlassen">✕</button></div>
+      <div class="dj-head"><div><div class="title">DOJO DES ORDENS</div><div class="sys">TRAINING GEGEN SHADEPI · ORDENSBRÜDER UND ARCADE-KÄMPFER</div></div><button class="close" data-close title="Dojo verlassen">✕</button></div>
       <div class="dj-pick">
         <div class="dj-detail">
           <canvas width="220" height="250" class="big"></canvas>
@@ -1407,7 +1407,7 @@ class Dojo {
       this.previewT = 0;
       return;
     }
-    det.querySelector('.grp').textContent = d.group === 'secret' ? 'FREIGESCHALTET · GEGEN SEINEN SCHATTEN' : d.group === 'neon' ? 'NEON KOMBAT' : 'ORDENSBRUDER';
+    det.querySelector('.grp').textContent = d.group === 'secret' ? 'FREIGESCHALTET · GEGEN SEINEN SCHATTEN' : d.group === 'neon' ? 'ARCADE' : 'ORDENSBRUDER';
     det.querySelector('.nm').textContent = d.title;
     det.querySelector('.wp').textContent = d.weapon.toUpperCase();
     det.querySelector('.stats').innerHTML = Object.entries(d.stats).map(([k, v]) => `<div class="st"><span>${k}</span><i>${'<b></b>'.repeat(v)}${'<b class="off"></b>'.repeat(5 - v)}</i></div>`).join('')

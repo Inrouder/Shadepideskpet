@@ -16,7 +16,7 @@ class DemoWindows {
     this.world = world;
     const W = world.terrain.W, H = world.terrain.H;
     this.list = [
-      { id: 'd1', x: W * 0.08, y: H * 0.42, w: W * 0.3, h: H * 0.36, title: 'Night City · Karte', z: 2 },
+      { id: 'd1', x: W * 0.08, y: H * 0.42, w: W * 0.3, h: H * 0.36, title: 'Innenstadt · Karte', z: 2 },
       { id: 'd2', x: W * 0.46, y: H * 0.24, w: W * 0.28, h: H * 0.3, title: 'Terminal — raven@nightwing', z: 1 },
       { id: 'd3', x: W * 0.62, y: H * 0.58, w: W * 0.3, h: H * 0.26, title: 'Musik', z: 0 },
     ];

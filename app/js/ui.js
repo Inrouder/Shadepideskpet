@@ -276,7 +276,7 @@ class UI {
     toggle('Kino-Effekte', 'cinematic');
     toggle('Bildschirmschäden', 'screenDamage');
     toggle('Fenster beklettern', 'climbWindows');
-    toggle('Arcade-Kampfstil (NEON KOMBAT)', 'arcadeStyle');
+    toggle('Arcade-Kampfstil', 'arcadeStyle');
     toggle('Drohne & Naniten', 'companions');
     if (W.layoutDisplays > 1 || W.terrain.screens.length > 1) toggle('Auf allen Monitoren laufen', 'allScreens');
     toggle('Sprechblasen', 'bubbles');
@@ -289,6 +289,10 @@ class UI {
     toggle('Ruhemodus', 'paused');
     const actions = document.createElement('div'); actions.className = 'actions';
     const act = (l, fn, cls = '') => { const b = document.createElement('button'); b.className = 'act ' + cls; b.textContent = l; b.addEventListener('click', fn); actions.appendChild(b); };
+    act('Credits und Lizenzen', () => {
+      if (this.bridge) this.bridge.openCredits();
+      else window.open('credits.html', '_blank', 'noopener');
+    });
     if (this.bridge) {
       act('Ausblenden (Strg+Alt+H)', () => this.bridge.hide());
       act(`Nach Updates suchen (v${W.version || '?'})`, () => W.updates.check());

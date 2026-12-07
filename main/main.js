@@ -304,7 +304,7 @@ function buildTray() {
     { label: 'Ereignis starten', submenu: EVENTS.map(([id, label]) => ({ label, click: () => send('event', id) })) },
     { label: 'Aktivität', submenu: [radio('Ruhig', 'activity', 'ruhig'), radio('Normal', 'activity', 'normal'), radio('Chaos', 'activity', 'chaos')] },
     { label: 'Einstellungen', submenu: [
-      check('Kino-Effekte', 'cinematic'), check('Bildschirmschäden (Löcher, Luke)', 'screenDamage'), check('Fenster beklettern', 'climbWindows'), check('Arcade-Kampfstil (NEON KOMBAT)', 'arcadeStyle'), check('Drohne und Naniten', 'companions'),
+      check('Kino-Effekte', 'cinematic'), check('Bildschirmschäden (Löcher, Luke)', 'screenDamage'), check('Fenster beklettern', 'climbWindows'), check('Arcade-Kampfstil', 'arcadeStyle'), check('Drohne und Naniten', 'companions'),
       check('Bei Spielen pausieren', 'gamePause'), check('Systemberichte (Raven)', 'sysReports'), check('Romantische Momente', 'romance'), check('Sprechblasen', 'bubbles'), check('Kampfmusik', 'music'), check('Bei Vollbild ausblenden', 'hideFullscreen'), check('Seitenleiste anzeigen', 'dock'),
       ...(displays.length > 1 ? [check('Auf allen Monitoren laufen', 'allScreens')] : []),
       { label: displays.length > 1 ? 'Heimbildschirm' : 'Bildschirm', submenu: displays.map((d, i) => radio(`Bildschirm ${i + 1} (${d.bounds.width}×${d.bounds.height})`, 'display', i)) },
@@ -317,10 +317,15 @@ function buildTray() {
       ? { label: `Update ${updater.state.version} jetzt installieren`, click: () => updater.install() }
       : { label: `Nach Updates suchen (v${app.getVersion()})`, click: () => updater && updater.check(true) },
     { label: 'Projektseite', click: () => shell.openExternal('https://github.com/Inrouder/Shadepideskpet') },
+    { label: 'Credits und Lizenzen', click: openCredits },
     { type: 'separator' },
     { label: 'Beenden', click: () => app.quit() },
   ]);
   tray.setContextMenu(menu);
+}
+
+function openCredits() {
+  shell.openPath(path.join(__dirname, '..', 'app', 'credits.html'));
 }
 
 // Bei der portablen EXE zeigt execPath in einen Temp-Ordner – dann die echte Datei verwenden.
@@ -456,6 +461,12 @@ if (!app.requestSingleInstanceLock()) {
     if (selftest && process.env.DESKPET_TEST_JS) setTimeout(() => overlay.webContents.executeJavaScript(process.env.DESKPET_TEST_JS).catch((e) => log('Test-JS: ' + e.message)), 2500);
     if (selftest) setTimeout(async () => {
       const out = { ...scanner.status(), surfacesRaw: lastWindows ? lastWindows.w.length : 0, games: !!gameDetect, gameInfo: lastGameInfo, visible: overlay.isVisible(), mouse: await mouseTest, displays: screen.getAllDisplays().length, views: views.size, newsTotal: news ? news.items.length : -1, newsSources: news ? Object.entries(news.status).map(([k, v]) => `${k}:${v.ok ? v.n : 'x ' + (v.err || '')}`).join(' | ') : '', autostartOk: typeof autostartEnabled() === 'boolean', viewsVisible: [...views.values()].filter((w) => w.isVisible()).length, stallCount };
+      const appFiles = ['credits.html', 'third-party-notices.txt', 'assets/fonts/OFL-ShadepiPixel-Jersey10.txt', 'assets/fonts/OFL-Silkscreen.txt'];
+      const runtimeFiles = ['LICENSE.electron.txt', 'LICENSES.chromium.html'];
+      out.missingCreditFiles = appFiles.filter((file) => !fs.existsSync(path.join(__dirname, '..', 'app', file)));
+      if (app.isPackaged && isWindows) {
+        out.missingCreditFiles.push(...runtimeFiles.filter((file) => !fs.existsSync(path.join(path.dirname(process.execPath), file))));
+      }
       try {
         out.renderer = await overlay.webContents.executeJavaScript(`(() => { const W = PET.world, T = W.terrain; return { screens: T.screens.length, floors: T.floors().length, views: W.views ? W.views.list.length : -1, minX: T.minX, maxX: T.maxX, frames: Math.round(W.time * 10) / 10 }; })()`);
         if (process.env.DESKPET_SHOTS) {
@@ -508,6 +519,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   ipcMain.on('log', (_e, msg) => log('Renderer: ' + String(msg).slice(0, 2000)));
   ipcMain.on('open-log', () => shell.openPath(path.join(app.getPath('userData'))));
+  ipcMain.on('open-credits', (e) => { if (overlay && e.sender === overlay.webContents) openCredits(); });
   ipcMain.on('hide', () => toggleVisible());
   ipcMain.on('autostart', (_e, on) => setAutostart(on));
   ipcMain.on('news-refresh', () => { if (news) news.refresh(); });
