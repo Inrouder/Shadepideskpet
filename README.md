@@ -5,12 +5,12 @@
 Ein Desktop-Maskottchen im Stil von **[ShadepiRPG](https://github.com/Inrouder/ShadepiRPG)**: **Shadepi** und **Raven** leben auf deinem Bildschirm. Sie laufen über die Taskleiste, klettern an echten Fenstern hoch, stehen auf Titelleisten und fahren mit, wenn du ein Fenster verschiebst. Ab und zu greifen Drohnen, Datenviren, Cyberpunk-Gangs, Kampfbots oder sogar Bosse an. Alles läuft vollautomatisch und mit Kino-Inszenierung: Letterbox-Balken, Titelkarten, Zeitlupe beim letzten Treffer, Kamerawackeln und Trefferstopps.
 
 <!-- neueste-version:start (wird beim Veröffentlichen automatisch aktualisiert) -->
-> ### ⬇️ Neueste Version: [1.9.2](https://github.com/Inrouder/Shadepideskpet/releases/tag/v1.9.2) · 07.12.2026 · Bedienung nach dem Spielmodus
+> ### ⬇️ Neueste Version: [1.9.3](https://github.com/Inrouder/Shadepideskpet/releases/tag/v1.9.3) · 07.12.2026 · Credits und Lizenzen
 >
-> **[Installer herunterladen](https://github.com/Inrouder/Shadepideskpet/releases/download/v1.9.2/Shadepi-Deskpet-1.9.2-Setup.exe)** (mit automatischen Updates) · **[Portable Version](https://github.com/Inrouder/Shadepideskpet/releases/download/v1.9.2/Shadepi-Deskpet-1.9.2-portable.exe)** (ohne Installation) · [alle Versionen](https://github.com/Inrouder/Shadepideskpet/releases) · [Änderungen](CHANGELOG.md)
+> **[Installer herunterladen](https://github.com/Inrouder/Shadepideskpet/releases/download/v1.9.3/Shadepi-Deskpet-1.9.3-Setup.exe)** (mit automatischen Updates) · **[Portable Version](https://github.com/Inrouder/Shadepideskpet/releases/download/v1.9.3/Shadepi-Deskpet-1.9.3-portable.exe)** (ohne Installation) · [alle Versionen](https://github.com/Inrouder/Shadepideskpet/releases) · [Änderungen](CHANGELOG.md)
 >
-> - Sobald ein Spiel oder ein als Spiel gemerktes Programm endet, lassen sich das Menü wieder anklicken und Shadepi und Raven wieder greifen.
-> - Die Trefferprüfung berücksichtigt alle Monitore. So gehen Klicks auf freie Desktop-Flächen durch und Figuren lassen sich über Monitorgrenzen ziehen.
+> - „Credits und Lizenzen“ ist im Systemmenü und im Tray verfügbar. Dort stehen die Quellen von Grafiken, Musik, Soundeffekten und Schriften sowie die mitgelieferten Lizenztexte.
+> - Dialoge und Menüs verwenden eigene Begriffe für die Stadt, den Drohnenkampf und das Dojo.
 <!-- neueste-version:end -->
 
 ![Drohnenschwarm: Raven übernimmt eine Drohne](docs/vorschau-drohnen.png)
